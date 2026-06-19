@@ -2,8 +2,7 @@ package com.example.sajubot.controller;
 
 import com.example.sajubot.kakao.KakaoResponseBuilder;
 import com.example.sajubot.model.Interpretation;
-import com.example.sajubot.service.FortuneService;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.example.sajubot.service.KakaoConversationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,11 +16,11 @@ import java.util.Map;
 @RequestMapping("/kakao")
 public class KakaoSkillController {
 
-    private final FortuneService fortuneService;
+    private final KakaoConversationService conversationService;
     private final KakaoResponseBuilder responseBuilder;
 
-    public KakaoSkillController(FortuneService fortuneService, KakaoResponseBuilder responseBuilder) {
-        this.fortuneService = fortuneService;
+    public KakaoSkillController(KakaoConversationService conversationService, KakaoResponseBuilder responseBuilder) {
+        this.conversationService = conversationService;
         this.responseBuilder = responseBuilder;
     }
 
@@ -31,25 +30,56 @@ public class KakaoSkillController {
     }
 
     @PostMapping("/skill")
-    public ResponseEntity<Map<String, Object>> skill(@RequestBody JsonNode request) {
+    public ResponseEntity<Map<String, Object>> skill(@RequestBody Map<String, Object> request) {
+        String userId = extractUserId(request);
         String utterance = extractUtterance(request);
-        Interpretation interpretation = fortuneService.handle(utterance);
+        Interpretation interpretation = conversationService.handle(userId, utterance);
         return ResponseEntity.ok(responseBuilder.simpleText(interpretation.text()));
     }
 
-    private String extractUtterance(JsonNode request) {
-        JsonNode utterance = request.at("/userRequest/utterance");
-        if (!utterance.isMissingNode() && utterance.isTextual()) {
-            return utterance.asText();
+    private String extractUserId(Map<String, Object> request) {
+        Object userId = valueAt(request, "userRequest", "user", "id");
+        if (userId instanceof String text && !text.isBlank()) {
+            return text;
         }
 
-        JsonNode actionParams = request.at("/action/params");
-        if (actionParams.isObject() && actionParams.fields().hasNext()) {
+        Object botUserKey = valueAt(request, "userRequest", "user", "properties", "botUserKey");
+        if (botUserKey instanceof String text && !text.isBlank()) {
+            return text;
+        }
+
+        Object plusfriendUserKey = valueAt(request, "userRequest", "user", "properties", "plusfriendUserKey");
+        if (plusfriendUserKey instanceof String text && !text.isBlank()) {
+            return text;
+        }
+
+        return "anonymous";
+    }
+
+    private String extractUtterance(Map<String, Object> request) {
+        Object utterance = valueAt(request, "userRequest", "utterance");
+        if (utterance instanceof String text) {
+            return text;
+        }
+
+        Object actionParams = valueAt(request, "action", "params");
+        if (actionParams instanceof Map<?, ?> params && !params.isEmpty()) {
             StringBuilder builder = new StringBuilder();
-            actionParams.fields().forEachRemaining(entry -> builder.append(entry.getValue().asText()).append(' '));
+            params.values().forEach(value -> builder.append(value).append(' '));
             return builder.toString().trim();
         }
 
         return "";
+    }
+
+    private Object valueAt(Map<String, Object> request, String... path) {
+        Object current = request;
+        for (String segment : path) {
+            if (!(current instanceof Map<?, ?> map)) {
+                return null;
+            }
+            current = map.get(segment);
+        }
+        return current;
     }
 }

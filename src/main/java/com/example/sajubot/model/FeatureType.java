@@ -2,6 +2,7 @@ package com.example.sajubot.model;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 
 public enum FeatureType {
     TODAY("today", "오늘의 운세"),
@@ -27,25 +28,28 @@ public enum FeatureType {
     }
 
     public static FeatureType fromText(String text) {
+        return explicitFromText(text).orElse(OVERALL);
+    }
+
+    public static Optional<FeatureType> explicitFromText(String text) {
         String normalized = text == null ? "" : text.toLowerCase(Locale.ROOT);
         if (normalized.contains("궁합") || normalized.contains("compat")) {
-            return COMPATIBILITY;
+            return Optional.of(COMPATIBILITY);
         }
         if (normalized.contains("배우자") || normalized.contains("spouse")) {
-            return FUTURE_SPOUSE;
+            return Optional.of(FUTURE_SPOUSE);
         }
         if (normalized.contains("이달") || normalized.contains("이번 달") || normalized.contains("month")) {
-            return MONTH;
+            return Optional.of(MONTH);
         }
         if (normalized.contains("전체") || normalized.contains("사주") || normalized.contains("overall")) {
-            return OVERALL;
+            return Optional.of(OVERALL);
         }
         if (normalized.contains("오늘") || normalized.contains("today")) {
-            return TODAY;
+            return Optional.of(TODAY);
         }
         return Arrays.stream(values())
                 .filter(feature -> normalized.contains(feature.code))
-                .findFirst()
-                .orElse(OVERALL);
+                .findFirst();
     }
 }
