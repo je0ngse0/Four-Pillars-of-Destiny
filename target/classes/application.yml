@@ -1,0 +1,7 @@
+server:
+  port: 8080
+
+saju:
+  features:
+    compatibility-paid: false
+    future-spouse-paid: false
